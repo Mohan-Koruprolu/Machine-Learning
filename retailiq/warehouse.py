@@ -81,7 +81,7 @@ def query(name):
     sql,args=engine.QUERIES[name]
     with vs.connection() as db:
         db.execute("SET TRANSACTION READ ONLY")
-        return {"source":"query:"+name,"sql":sql,"rows":db.execute(sql,args).fetchall()}
+        return {"source":"query:"+name,"sql":sql,"rows":[{k:float(v) if isinstance(v,Decimal) else v for k,v in row.items()} for row in db.execute(sql,args).fetchall()]}
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
