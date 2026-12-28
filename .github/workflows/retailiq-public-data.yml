@@ -1,0 +1,48 @@
+name: RetailIQ public data smoke
+on:
+  push:
+    paths:
+      - '.github/workflows/retailiq-public-data.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-data:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: ai
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ai
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U ai -d ai" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ai:ci-only@localhost:5432/ai
+    defaults:
+      run:
+        working-directory: retailiq
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Fetch published Olist dataset
+        run: |
+          curl --fail --location --retry 2 --max-time 180 'https://www.kaggle.com/api/v1/datasets/download/olistbr/brazilian-ecommerce' -o /tmp/olist.zip
+          mkdir -p /tmp/olist
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/olist.zip') as z:
+              for part in ['customers','order_payments','products','order_items','orders','order_reviews']:
+                  name=f'olist_{part}_dataset.csv'
+                  with z.open(name) as src, open('/tmp/olist/'+name,'wb') as dst:
+                      dst.write(src.read())
+          PY
+      - run: python public_data_eval.py /tmp/olist --limit 2500 | tee public-evaluation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retailiq-public-evaluation
+          path: retailiq/public-evaluation.json
