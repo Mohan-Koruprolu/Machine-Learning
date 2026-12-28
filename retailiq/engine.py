@@ -86,8 +86,27 @@ def plan(question, model=None):
             pass
     return list(dict.fromkeys(tools))
 
+def embed(texts, model):
+    payload = json.dumps({"model":model,"input":texts}).encode()
+    request = urllib.request.Request("http://127.0.0.1:11434/api/embed",data=payload,
+                                     headers={"Content-Type":"application/json"})
+    with urllib.request.urlopen(request,timeout=45) as response:
+        return json.loads(response.read())["embeddings"]
+
+def semantic_scores(question, bodies, model):
+    unique = list(dict.fromkeys(bodies))
+    vectors = embed([question]+unique,model)
+    if len(vectors)!=len(unique)+1:
+        raise ValueError("Embedding count mismatch")
+    q = vectors[0]
+    def cosine(v):
+        if len(v)!=len(q):
+            raise ValueError("Embedding dimension mismatch")
+        return sum(a*b for a,b in zip(q,v))/(math.sqrt(sum(a*a for a in q)*sum(b*b for b in v)) or 1)
+    return dict(zip(unique,map(cosine,vectors[1:])))
+
 def retrieve(db, question, k=5):
-    """TF-IDF cosine + exact-token coverage; lexical hybrid, not neural embeddings."""
+    """TF-IDF and exact-token coverage, optionally fused with local neural embeddings."""
     docs = db.execute("SELECT id,body FROM reviews ORDER BY id").fetchall()
     terms = set(tokens(question))
     if not terms or not docs:
@@ -99,13 +118,22 @@ def retrieve(db, question, k=5):
     qv = vector(tokens(question))
     qnorm = math.sqrt(sum(v*v for v in qv.values()))
     ranked = []
+    semantic = {}
+    if os.getenv("OLLAMA_EMBED_MODEL"):
+        try:
+            semantic = semantic_scores(question,[body for _,body in docs],os.environ["OLLAMA_EMBED_MODEL"])
+        except (OSError,ValueError,KeyError,TypeError,IndexError):
+            pass
     for ident, body in docs:
         dv = vector(tokens(body))
         norm = math.sqrt(sum(v*v for v in dv.values()))
         score = .7*sum(qv[t]*dv.get(t,0) for t in qv)/(qnorm*norm or 1)
         score += .3*len(terms & dv.keys())/len(terms)
+        if semantic:
+            score = .5*score + .5*max(0,semantic[body])
         if score > 0:
-            ranked.append({"source":f"review:{ident}", "text":body, "score":round(score,5)})
+            ranked.append({"source":f"review:{ident}", "text":body, "score":round(score,5),
+                           "retrieval_mode":"hybrid-neural" if semantic else "lexical"})
     return sorted(ranked,key=lambda x:(-x["score"],x["source"]))[:k]
 
 def investigate(path, question, model=None):
