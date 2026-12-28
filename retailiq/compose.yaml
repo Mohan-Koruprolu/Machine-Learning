@@ -14,7 +14,7 @@ services:
       retries: 20
   init:
     build: .
-    command: ["python","warehouse.py"]
+    command: ["python","warehouse.py","--if-empty"]
     environment: &env
       DATABASE_URL: postgresql://ai:${DB_PASSWORD}@db:5432/ai
       APP_API_KEY: ${APP_API_KEY:?set APP_API_KEY}
