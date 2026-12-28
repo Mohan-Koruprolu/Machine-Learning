@@ -52,6 +52,7 @@ class PlatformTests(unittest.TestCase):
             self.assertEqual(model_provider.select("test",["valid"]),[])
     def test_dashboard_startup(self):
         from streamlit.testing.v1 import AppTest
-        at=AppTest.from_file("platform_dashboard.py",default_timeout=20).run()
+        from pathlib import Path
+        at=AppTest.from_file(str(Path(__file__).resolve().parents[1]/"platform_dashboard.py"),default_timeout=20).run()
         self.assertFalse(at.exception)
         self.assertTrue(at.button)
