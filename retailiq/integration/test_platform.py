@@ -43,3 +43,15 @@ class PlatformTests(unittest.TestCase):
     def test_chunking(self):
         c=list(vs.chunks(" ".join(str(i) for i in range(20)),size=8,overlap=2))
         self.assertEqual(c[0].split()[-2:],c[1].split()[:2])
+
+    def test_model_output_is_bounded(self):
+        import model_provider
+        with patch("model_provider.structured",return_value={"tools":["valid","invalid",{}, "valid"]}):
+            self.assertEqual(model_provider.select("test",["valid"]),["valid"])
+        with patch("model_provider.structured",side_effect=RuntimeError("offline")):
+            self.assertEqual(model_provider.select("test",["valid"]),[])
+    def test_dashboard_startup(self):
+        from streamlit.testing.v1 import AppTest
+        at=AppTest.from_file("platform_dashboard.py",default_timeout=20).run()
+        self.assertFalse(at.exception)
+        self.assertTrue(at.button)
