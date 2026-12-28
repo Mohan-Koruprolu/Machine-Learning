@@ -9,6 +9,7 @@ from langgraph.checkpoint.memory import MemorySaver
 import engine
 import warehouse
 import vector_store
+import model_provider
 
 @tool
 def analytics(name: str) -> dict:
@@ -33,7 +34,9 @@ class State(TypedDict,total=False):
     answer:list[str]
 
 def planner(s):
-    names=engine.plan(s["question"],os.getenv("OLLAMA_MODEL"))
+    allowed=list(engine.QUERIES)+["reviews"]
+    names=model_provider.select("Select tool identifiers only from "+str(allowed)+
+          '. Return JSON {"tools":[]}. Question: '+s["question"],allowed) or engine.plan(s["question"])
     return {"queue":names[:5],"completed":[],"evidence":[],"errors":[],"attempts":0,"trace":["plan"]}
 
 def run_tool(s):
