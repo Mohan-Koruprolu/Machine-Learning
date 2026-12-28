@@ -52,5 +52,15 @@ def make_app(name):
     @app.get("/metrics",include_in_schema=False)
     def metrics():
         return Response(generate_latest(),media_type=CONTENT_TYPE_LATEST)
-    FastAPIInstrumentor.instrument_app(app)
+    endpoint=os.getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT")
+    if endpoint:
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        provider=TracerProvider(resource=Resource.create({"service.name":name}))
+        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=endpoint)))
+        FastAPIInstrumentor.instrument_app(app,tracer_provider=provider)
+    else:
+        FastAPIInstrumentor.instrument_app(app)
     return app,authorize
