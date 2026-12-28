@@ -1,0 +1,28 @@
+name: DDPM CPU training and serving
+on:
+  push:
+    paths:
+      - 'ddpm-lab/**'
+      - '.github/workflows/ddpm-lab.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ddpm-lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install fastapi uvicorn httpx
+      - run: python -m unittest discover -v
+      - run: python train.py --steps 800 > evaluation.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ddpm-evaluation
+          path: ddpm-lab/evaluation.json
