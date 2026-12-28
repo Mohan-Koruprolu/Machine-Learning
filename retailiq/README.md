@@ -1,5 +1,9 @@
 # RetailIQ — evidence-first enterprise data intelligence
 
+**[V2 platform: LangGraph, PostgreSQL/pgvector, FastAPI, Docker, observability and AWS reference](PLATFORM.md)**
+
+The sections below document the original offline baseline; the V2 guide describes the upgraded platform and its verification boundaries.
+
 **A portfolio prototype for governed analytics over structured transactions and unstructured reviews.** Ask a business question, inspect which tools ran, verify the resulting SQL aggregates and review citations, then export the investigation. Not affiliated with Apple.
 
 ## Try it in 60 seconds
