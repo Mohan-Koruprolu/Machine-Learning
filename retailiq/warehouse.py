@@ -87,6 +87,12 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--olist",type=Path)
     p.add_argument("--limit",type=int,default=10000)
+    p.add_argument("--if-empty",action="store_true",help="Skip initialization if warehouse contains orders")
     a=p.parse_args()
     initialize()
+    if a.if_empty:
+        with vs.connection() as db:
+            if db.execute("SELECT 1 FROM orders LIMIT 1").fetchone():
+                print({"status":"already initialized"})
+                raise SystemExit(0)
     print(olist(a.olist,a.limit) if a.olist else synthetic())
